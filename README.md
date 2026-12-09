@@ -5,7 +5,7 @@ server** of an office: PostgreSQL 18 with the MaluDB engine, on its own machine,
 application servers running the MaluDB Business OS kernel to connect over TLS.
 
 > **Status: built, not yet run on a real machine.** The scripts pass their test on a scratch
-> PostgreSQL cluster (34 checks, `tests/local-test.sh`). The four steps below have not yet been run
+> PostgreSQL cluster (37 checks, `tests/local-test.sh`). The four steps below have not yet been run
 > end to end on a server installed from the ISO, and `bootstrap.sh` has not been run at all; that run
 > is the next milestone (`docs/plan.md`). Expect rough edges until then.
 
@@ -26,10 +26,11 @@ application servers running the MaluDB Business OS kernel to connect over TLS.
    https://github.com/maludb/maluos-dbserver-setup and follow its SETUP.md.
    ```
 
-   Claude looks at the machine, then asks you to run one command in your own terminal
-   (`~/maluos-dbserver-setup/bootstrap.sh`: it shows a sudoers rule for the setup's scripts and asks
-   before installing it). Then it asks a few questions (the name the other servers will use for this
-   one, which servers may connect, the certificate) and configures, provisions and verifies PostgreSQL.
+   Claude looks at the machine and works out the answers itself: the name (the host's own), who may
+   connect (the network the server is on), a certificate made on the spot. It tells you once what it
+   is about to do and asks "Shall I go ahead?". After your yes it configures, provisions and verifies
+   PostgreSQL without further questions. If `sudo` asks for a password on your server, there is one
+   command to run yourself first (`~/maluos-dbserver-setup/bootstrap.sh`); Claude cannot type a password.
 
 4. **Receive the connection instructions**: the exact steps, with this server's name, port and files
    filled in, to run on each MaluOS application server so it keeps its data here. The password never

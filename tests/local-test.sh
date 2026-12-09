@@ -51,6 +51,7 @@ YAML
 echo "== before anything"
 R $S/preflight.py > "$W/out/pre0.json" 2>&1
 check "preflight: a fresh host, unconfigured, the cluster found" "python3 -c \"import json; d=json.load(open('$W/out/pre0.json')); assert d['firstboot']['kind']=='fresh' and d['phase']=='unconfigured' and d['cluster']['name']=='$CL' and d['cluster']['online'], d\""
+check "preflight proposes the answers: a name, the network this server is on, the arguments for configure" "python3 -c \"import json,ipaddress; p=json.load(open('$W/out/pre0.json'))['proposal']; assert p['name'] and ipaddress.ip_network(p['clients'][0]).num_addresses > 1 and p['arguments'].startswith('--clients ') and '--reset-cluster' not in p['arguments'], p\""
 check "verify refuses a host that is not a database server" "! R $S/verify.py > $W/out/v0.log 2>&1 && grep -q 'not a provisioned database server' $W/out/v0.log"
 check "provision refuses a configuration without the role" "! R $S/provision.sh > $W/out/p0.log 2>&1 && grep -q 'does not say role: database-server' $W/out/p0.log"
 
@@ -118,6 +119,10 @@ PSQL -c "CREATE DATABASE old_office_data" >/dev/null
 sudo python3 -c "import json; p='$W/state/done'; d=json.load(open(p)); d.update(role=None, tenant='maluos', components={'maluos-vault': {'ok': True}}, database_server=None); json.dump(d, open(p,'w'))"
 sudo sed -i '/^role:/d' "$W/firstboot.yaml"
 check "preflight names it" "R $S/preflight.py --human > $W/out/h3.log 2>&1; grep -q 'this host is: server' $W/out/h3.log && grep -q 'phase:       ordinary-server' $W/out/h3.log"
+check "holding another database it is NOT a new install, and preflight says why" "grep -q 'NOT a new install (databases besides first boot.s own: old_office_data)' $W/out/h3.log && grep -q 'TYPED BY THE OPERATOR' $W/out/h3.log && R $S/preflight.py | python3 -c \"import json,sys; r=json.load(sys.stdin)['proposal']['reset_cluster']; assert r['needed'] and not r['new_install'], r\""
+PSQL -c "DROP DATABASE old_office_data" >/dev/null
+check "with only first boot's own database, provisioned just now: a new install, the reset in the proposed arguments" "R $S/preflight.py --human > $W/out/h3b.log 2>&1; grep -q 'a new install made as an ordinary server' $W/out/h3b.log && grep -q -- '--reset-cluster --confirm $HOST' $W/out/h3b.log"
+PSQL -c "CREATE DATABASE old_office_data" >/dev/null
 check "configure refuses it and says the two ways out" "! R $S/configure.py --apply --clients 192.0.2.20 --names db-1.example.lan > $W/out/c8.log 2>&1 && grep -q 'reset-cluster --confirm $HOST' $W/out/c8.log && grep -q 'reinstall' $W/out/c8.log"
 check "--reset-cluster without the host's name is refused; the data is still there" "! R $S/configure.py --apply --clients 192.0.2.20 --names db-1.example.lan --reset-cluster --confirm yes > $W/out/c9.log 2>&1 && [ \"\$(PSQL -c \"select count(*) from pg_database where datname='old_office_data'\")\" = 1 ]"
 R $S/configure.py --apply --clients 192.0.2.20 --names db-1.example.lan --reset-cluster --confirm "$HOST" > "$W/out/c10.log" 2>&1; rc=$?

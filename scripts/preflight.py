@@ -11,13 +11,59 @@
 
 Run as root (the sudoers rule covers it), except --look. Never prints a password or a key.
 """
-import json, os, socket, sys
+import datetime, ipaddress, json, os, socket, sys
 sys.dont_write_bytecode = True                                  # root runs these from a packaged directory: leave no cache there
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import dbs_lib as L
 
 PACKAGES = ("maluos-firstboot", "postgresql-18", "postgresql-18-maludb-core", "postgresql-18-pgvector", "maludb-mc2dbd",
             "maludb-os-core", "maluos-database-setup")
+
+
+FRESH_HOURS = 72          # an ordinary server provisioned this recently, holding nothing but first boot's own database, is a new install
+
+
+def proposal(d, k, st):
+    """What the setup does when the operator just says yes: the name, who is admitted, and whether the cluster first
+    boot made for an ordinary server can be started again without asking for more than that yes."""
+    h = d["host"]
+    name = h["fqdn"] if "." in h["fqdn"] and not h["fqdn"].startswith("localhost") and not h["fqdn"].endswith(".internal") else h["name"]
+    primary = None
+    rc, out, _ = L.run("ip", "-j", "-4", "route", "get", "1.1.1.1")
+    if rc == 0 and out:
+        try:
+            src = json.loads(out)[0].get("prefsrc")
+            primary = next((a for a in h["addresses"] if a["address"] == src), None)
+        except (ValueError, IndexError, AttributeError):
+            pass
+    primary = primary or (h["addresses"][0] if h["addresses"] else None)
+    net = str(ipaddress.ip_network(f"{primary['address']}/{primary['prefix']}", strict=False)) if primary else None
+    if net and ipaddress.ip_network(net).num_addresses > 1024:           # a wide segment: the /24 around this server instead
+        net = str(ipaddress.ip_network(f"{primary['address']}/24", strict=False))
+    p = {"name": name, "address": primary["address"] if primary else None, "clients": [net] if net else [], "certificate": "self-signed"}
+    if k == "server":
+        beyond = d["in_use"]["databases_beyond_the_engine"]
+        age = None
+        try:
+            at = datetime.datetime.strptime((st or {}).get("provisioned_at") or "", "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+            age = (datetime.datetime.now(datetime.timezone.utc) - at).total_seconds() / 3600
+        except ValueError:
+            pass
+        why = []
+        if beyond:
+            why.append("databases besides first boot's own: " + ", ".join(beyond))
+        if d["in_use"]["remote_clients"]:
+            why.append("servers are connected: " + ", ".join(d["in_use"]["remote_clients"]))
+        if age is None or age > FRESH_HOURS:
+            why.append("first boot ran " + (f"{int(age // 24)} days ago" if age is not None else "at an unknown time") + ": this is not a new install")
+        if not d["cluster"]["online"] or d["cluster"].get("error"):
+            why.append("the cluster could not be read")
+        p["reset_cluster"] = {"needed": True, "new_install": not why, "why_not": why}
+    args = (f"--clients {','.join(p['clients'])} " if p["clients"] else "") + f"--names {name}"
+    if k == "server":
+        args += " --reset-cluster --confirm " + (h["name"] if p["reset_cluster"]["new_install"] else "<THIS HOST'S NAME, TYPED BY THE OPERATOR>")
+    p["arguments"] = args
+    return p
 
 
 def gather():
@@ -61,6 +107,7 @@ def gather():
     # what an office would find
     offices = [x for x in cl.get("databases", []) if x not in ("maludb", L.mp.DB_TEMPLATE)]
     d["in_use"] = {"databases_beyond_the_engine": offices, "remote_clients": cl.get("remote_clients", [])}
+    d["proposal"] = proposal(d, k, st) if k in ("fresh", "server") else None
     # the phase
     if k == "office":
         ph, nxt = "not-a-database-server", "this host runs a Business OS kernel: it is an office. Install the database server on another machine."
@@ -88,7 +135,7 @@ def gather():
 def human(d):
     h, c, cl = d["host"], d["configured"], d["cluster"]
     print(f"host:        {h['name']} ({h['fqdn']})  " + ", ".join(f"{a['address']}/{a['prefix']} on {a['interface']}" + (" (DHCP)" if a["dynamic"] else "") for a in h["addresses"]))
-    print("packages:    " + ", ".join(f"{p} {v or 'MISSING'}" for p, v in d["packages"].items() if v or p not in ("maludb-os-core", "postgresql-18-pgvector")))
+    print("packages:    " + ", ".join(f"{p} {v or 'MISSING'}" for p, v in d["packages"].items() if v or p not in ("maludb-os-core", "postgresql-18-pgvector", "maluos-database-setup")))
     fb = d["firstboot"]
     print(f"first boot:  {fb['unit'] or '-'}; provisioned {fb['provisioned_at'] or 'never'}; this host is: {fb['kind']}")
     print(f"configured:  role {c['role'] or '(none)'}; listen {c['listen'] or '-'}; clients {', '.join(map(str, c['clients'] or [])) or '-'}; names {', '.join(map(str, c['names'] or [])) or '-'}; TLS {c['tls']}")
@@ -109,6 +156,15 @@ def human(d):
     print(f"estate:      {'a node of the estate' if d['estate']['joined'] else 'not joined'}" + (f"; the last join: {d['estate']['enroll'].get('error')}" if (d['estate']['enroll'] or {}).get("error") else ""))
     print(f"phase:       {d['phase']}")
     print(f"next:        {d['next']}")
+    pr = d.get("proposal")
+    if pr:
+        print(f"proposal:    name {pr['name']}; admit {', '.join(pr['clients']) or '(no address found: ask)'}; certificate {pr['certificate']}")
+        rs = pr.get("reset_cluster")
+        if rs and rs["new_install"]:
+            print("             a new install made as an ordinary server: its cluster holds only what first boot created and is started again (one yes from the operator)")
+        elif rs:
+            print("             NOT a new install (" + "; ".join(rs["why_not"]) + "): starting the cluster again deletes real data; the operator types this host's name")
+        print(f"             configure.py --check {pr['arguments']}")
 
 
 def report(d):

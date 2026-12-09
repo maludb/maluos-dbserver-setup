@@ -77,7 +77,14 @@ def facts(args):
             bad.append(f"{a} is not admitted (admitted: {', '.join(clients) or 'nobody'}): "
                        f"configure.py --apply --add-client {a}, provision.sh, verify.py, then this again")
     cl = L.cluster(cfg)
-    return {"name": name, "port": port, "admin": admin, "address": address, "dynamic": [a["address"] for a in own if a["dynamic"]],
+    networks = []
+    for c in clients:
+        try:
+            if ipaddress.ip_network(c, strict=False).num_addresses > 1:
+                networks.append(c)
+        except ValueError:
+            pass
+    return {"networks": networks, "name": name, "port": port, "admin": admin, "address": address, "dynamic": [a["address"] for a in own if a["dynamic"]],
             "cert": cert or {}, "clients": clients, "servers": servers, "dir": args.dir, "host": socket.gethostname().split(".")[0],
             "operator": args.operator, "cluster": f"{cl[0]}-{cl[1]}" if cl[0] else "18-main",
             "listener": bool(st.get("listener"))}, bad
@@ -134,7 +141,10 @@ def render(f):
             w(f"\n## An application server without a kernel{'' if generic else ' (' + addr + ')'}\n")
             w("A MaluOS server that runs applications and no kernel. It gets a database and roles of its own here, named after "
               "its host. The kernel server must be connected first.\n")
-        if generic:
+        if generic and f["networks"]:
+            w(f"ADDRESS below is that server's address. Any server on {', '.join(f['networks'])} is admitted already; one elsewhere "
+              "is admitted on the database server with `/dbserver-connect`.\n")
+        elif generic:
             w(f"0. **Admit its address**, on the database server: `/dbserver-connect` in Claude Code, or "
               f"`configure.py --apply --add-client ADDRESS`, `provision.sh`, `verify.py`. Admitted now: {', '.join(f['clients']) or 'nobody'}.\n")
         w("1. **Copy the two files.**\n")

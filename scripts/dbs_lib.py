@@ -120,7 +120,11 @@ def cluster(cfg):
 
 def sql(q, db="postgres", cfg=None):
     """One value from the local cluster as the local superuser (first boot's own psql)."""
-    mp.database_target(cfg if cfg is not None else mp.load_config())      # sets the cluster a test names
+    cfg = cfg if cfg is not None else mp.load_config()
+    mp.database_target(cfg)
+    want = block(cfg).get("cluster")                 # first boot honours it only once the role is set; the same cluster
+    if want and not block(cfg).get("host"):          # as cluster() here, also before that (a host with two clusters)
+        mp._TARGET["cluster"] = str(want)
     return mp.psql(q, db)
 
 

@@ -191,7 +191,7 @@ docs/plan.md                 this file
 | 0 | The repository and this plan | **done** 2026-12-09 |
 | 1 | **Seed.** The plugin's scripts, skills and references brought over from `maludb/maluos` c0b7005 and renamed; `SETUP.md`, `CLAUDE.md`, `bootstrap.sh`; the unprivileged half of preflight | **built** 2026-12-09. `claude plugin validate` passes. `bootstrap.sh` is written and **not run**: on the development host it would install `maluos-firstboot`, whose first boot is not wanted there. Its first run is milestone 4's |
 | 2 | **The hand-off.** `handoff.py`, `CONNECT.md`, the two kinds of server, `/dbserver-connect` | **built** 2026-12-09: the test checks every value and greps `CONNECT.md` and every output for the password |
-| 3 | **Tests.** The scratch-cluster test ported from `tests/database-setup-local-test.sh` (28 checks) plus the hand-off; shellcheck and a Python lint in GitHub Actions | **locally done** 2026-12-09: 34 checks pass on a scratch cluster with first boot's code from `maludb/maluos` ae6c5f4. shellcheck is not installed on the development host, and no CI workflow exists yet |
+| 3 | **Tests.** The scratch-cluster test ported from `tests/database-setup-local-test.sh` (28 checks) plus the hand-off; shellcheck and a Python lint in GitHub Actions | **locally done** 2026-12-09: 37 checks pass on a scratch cluster with first boot's code from `maludb/maluos` ae6c5f4. shellcheck is not installed on the development host, and no CI workflow exists yet |
 | 4 | **The real run.** A VM installed from the released server ISO; Claude Code installed by hand; the one prompt; then a second VM as the kernel server connected by following step 4's output and nothing else | both pass; what the run finds is fixed; the transcript's rough edges go back into `SETUP.md` |
 | 5 | **Convergence.** `packages/maluos-database-setup` in `maludb/maluos` vendors from a tag here; the handbook's `15-separate-servers.md` points here; `v0.1.0` tagged | one copy of the scripts |
 
@@ -239,6 +239,32 @@ owner's hypervisor.
 Not checked by anything yet: `bootstrap.sh` on a real server; the application-server section of the
 hand-off against a real application server (its commands are taken from `maluos-office-setup`'s
 scripts and `docs/phase14-application-servers.md`); the interview itself.
+
+## After the first run on an installed server (2026-12-09)
+
+The owner ran the prompt on a server installed without the database-server role. Claude reported
+four findings, offered a choice between a reinstall and a wipe, and opened an interview. The owner's
+verdict: these are steps Claude should do without assistance; at most one message to confirm.
+
+Changed the same day:
+
+- **One confirmation, no interview.** `preflight.py` now carries a `proposal`: the name (the host's
+  own), who is admitted (the network the server's address is on, or the /24 around it on a wider
+  segment), a self-signed certificate, and the arguments for `configure.py`. The skill and `SETUP.md`
+  have Claude put that to the operator once and then run every phase to the end.
+- **A new install made as an ordinary server is covered by the same yes.** "New" is: first boot ran
+  within 72 hours, the cluster holds nothing but first boot's own `maludb`, nobody is connected. Then
+  the proposal carries `--reset-cluster --confirm <host>`. Otherwise the old rule holds: the operator
+  types the host's name. The reinstall is no longer offered as a choice.
+- **Bootstrap without the operator** when `sudo` needs no password (`bootstrap.sh --yes`).
+- **Less noise.** The missing apt package `maluos-database-setup` is no longer listed; the DHCP and
+  backup notes move to the final summary.
+- The hand-off with no server named says which network is already admitted instead of asking for an
+  address to admit.
+
+Still the operator's: the DHCP reservation (a static address written here, inside a DHCP pool that
+does not know about it, can be handed to another machine), and copying the two files to the other
+servers.
 
 ## Out of scope
 
