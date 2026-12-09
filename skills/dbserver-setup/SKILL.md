@@ -165,7 +165,10 @@ Phase 2).
 
 Then say:
 
-- the copy is theirs to run, in their own terminal; you never see the file;
+- the copy (one `scp` line, three files) is theirs to run, in their own terminal; you never see the
+  password file;
+- on the application server the next step is the one prompt printed in the instructions
+  (`maluos-appserver-setup`); it needs nothing else from them but a yes;
 - the same text is kept in `/root/db-export/CONNECT.md`;
 - the other server's own check (`maluctl office-setup database --check`) is the one that proves its
   address is admitted and the name resolves there; when it fails, they come back here

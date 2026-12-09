@@ -112,7 +112,9 @@ Give its output to the operator **in full, as it is**: it is written from this s
 (the name, the port, the fingerprint, the copy command, the commands for each server) and contains no
 secret. Do not summarise it and do not retype the commands. Then say:
 
-- the copy is theirs to run, in their own terminal;
+- the copy (one `scp` line, three files) is theirs to run, in their own terminal;
+- on the application server the next step is one prompt, printed in the instructions
+  (`maluos-appserver-setup`);
 - a copy of the instructions is in `/root/db-export/CONNECT.md` (`sudo cat` shows it);
 - which side to come back to when the other server's check fails: here, with `/dbserver-connect`
   (start `maluos-dbserver-setup /dbserver-connect`) or by giving you this file again.

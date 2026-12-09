@@ -85,10 +85,12 @@ check "export refuses a shared directory" "! sudo env MALUCTL=true $S/export.sh 
 echo "== the connection instructions"
 R $S/handoff.py --dir "$W/export" --kernel 192.0.2.20 --operator alice --write > "$W/out/h1.md" 2> "$W/out/h1.err"; rc=$?
 check "handoff: the kernel server's steps with this server's name, the copy command, the check, apply and provision" \
-  "[ $rc = 0 ] && grep -q '^## The kernel server (192.0.2.20)' $W/out/h1.md && grep -qF 'sudo scp -p $W/export/db-admin.txt $W/export/db-ca.pem alice@192.0.2.20:' $W/out/h1.md && grep -q 'maluctl office-setup database --check --host db-1.example.lan --port $PORT --credential /root/db-admin.txt --ca /root/db-ca.pem' $W/out/h1.md && grep -q 'maluctl office-setup database --apply --host db-1.example.lan' $W/out/h1.md && grep -q 'sudo maluctl provision --force' $W/out/h1.md"
+  "[ $rc = 0 ] && grep -q '^## The kernel server (192.0.2.20)' $W/out/h1.md && grep -qF 'sudo scp -p $W/export/db-admin.txt $W/export/db-ca.pem $W/export/db-server.json alice@192.0.2.20:' $W/out/h1.md && grep -q 'maluos-appserver-setup and follow its SETUP.md' $W/out/h1.md && grep -q 'maluctl office-setup database --check --host db-1.example.lan --port $PORT --credential /root/db-admin.txt --ca /root/db-ca.pem' $W/out/h1.md && grep -q 'maluctl office-setup database --apply --host db-1.example.lan' $W/out/h1.md && grep -q 'sudo maluctl provision --force' $W/out/h1.md"
 check "handoff: the fingerprint, the admitted address, backups said, and no application-server section" \
   "grep -Eq 'fingerprint \(SHA-256\) \| .([0-9A-F]{2}:){31}' $W/out/h1.md && grep -q 'Admitted addresses | 192.0.2.20' $W/out/h1.md && grep -q 'Backups are not set up' $W/out/h1.md && ! grep -q 'without a kernel' $W/out/h1.md"
 check "handoff --write: CONNECT.md beside the files, the same text" "sudo cmp -s $W/export/CONNECT.md $W/out/h1.md"
+check "handoff: db-server.json for the other server's setup: the name, the port, the fingerprint, no secret" \
+  "sudo python3 -c \"import json; d=json.load(open('$W/export/db-server.json')); assert d['name']=='db-1.example.lan' and d['port']==$PORT and d['admin']=='maluos_admin' and len(d['fingerprint'])==95 and d['address'], d\" && [ \"\$(sudo stat -c %a $W/export/db-server.json)\" = 644 ]"
 check "handoff refuses an address that is not admitted, a name for an address, and a directory without the export" \
   "! R $S/handoff.py --dir $W/export --app 192.0.2.99 > $W/out/h2.log 2>&1 && grep -q 'FAIL  192.0.2.99 is not admitted' $W/out/h2.log && grep -q 'add-client 192.0.2.99' $W/out/h2.log && ! R $S/handoff.py --dir $W/export --kernel kernel.example.lan > $W/out/h3.log 2>&1 && grep -q 'is not an address' $W/out/h3.log && ! R $S/handoff.py --dir $W/nothing > $W/out/h4.log 2>&1 && grep -q 'run export.sh first' $W/out/h4.log"
 R $S/handoff.py --dir "$W/export" > "$W/out/h5.md" 2>&1
@@ -112,7 +114,7 @@ check "with it: a new certificate carrying both names, the old one set aside, ve
 check "--remove-client" "R $S/configure.py --apply --remove-client 192.0.2.21 > /dev/null 2>&1 && R $S/provision.sh > /dev/null 2>&1 && [ \"\$(sudo grep -c '^hostssl all all 192.0.2' /etc/postgresql/18/$CL/pg_hba.conf)\" = 1 ]"
 
 echo "== no secret in any output"
-check "the admin role's password is in no script's output, no log and not in CONNECT.md" "! grep -rqF -- \"$PW1\" $W/out && ! sudo grep -rqF -- \"$PW1\" $W/log && ! sudo grep -qF -- \"$PW1\" $W/export/CONNECT.md"
+check "the admin role's password is in no script's output, no log and not in CONNECT.md" "! grep -rqF -- \"$PW1\" $W/out && ! sudo grep -rqF -- \"$PW1\" $W/log && ! sudo grep -qF -- \"$PW1\" $W/export/CONNECT.md $W/export/db-server.json"
 
 echo "== a server that first boot made an ordinary server"
 PSQL -c "CREATE DATABASE old_office_data" >/dev/null

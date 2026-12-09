@@ -12,7 +12,7 @@ set -euo pipefail
 die() { printf 'ERROR %s\n' "$*" >&2; exit "${2:-1}"; }
 ME=$(readlink -f "$0")
 if [ "$(id -u)" -ne 0 ]; then
-  sudo -n true 2>/dev/null && exec sudo -n "$ME" "$@"
+  sudo -n -l "$ME" >/dev/null 2>&1 && exec sudo -n "$ME" "$@"
   die "needs root: sudo $ME $*" 97
 fi
 CONFIG=${MALUOS_FIRSTBOOT_CONFIG:-/etc/maluos/firstboot.yaml}

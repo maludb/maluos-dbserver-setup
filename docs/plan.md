@@ -266,6 +266,16 @@ Still the operator's: the DHCP reservation (a static address written here, insid
 does not know about it, can be handed to another machine), and copying the two files to the other
 servers.
 
+## The sister repository (2026-12-09)
+
+`maludb/maluos-appserver-setup` is the other end. For it, `handoff.py` now also writes
+`db-server.json` (the name, address, port, admin role and the certificate's fingerprint; no secret)
+beside the two files, the copy command sends all three, and the kernel server's section of the
+instructions is that copy and one prompt; the commands by hand stay below it. The scripts now ask
+sudo for the script itself (`sudo -n -l SCRIPT`) instead of `sudo -n true`, and keep environment
+variables only when a test sets them: on a server where sudo needs a password, the scripts-only rule
+permits neither `true` nor keeping the environment. 38 checks.
+
 ## Out of scope
 
 Backups, a standby and failover; tuning; PostgreSQL major upgrades and `ALTER EXTENSION … UPDATE`

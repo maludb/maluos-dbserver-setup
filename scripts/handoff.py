@@ -16,10 +16,23 @@ export.sh has not run, when the certificate does not carry the name, or when an 
 
 Never reads or prints a password: it looks at db-admin.txt's presence and mode, not its contents.
 """
-import argparse, ipaddress, os, socket, stat, sys
+import argparse, ipaddress, json, os, socket, stat, sys
 sys.dont_write_bytecode = True                                  # root runs these from an installed directory: leave no cache there
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import dbs_lib as L
+
+
+FACTS = "db-server.json"          # what maluos-appserver-setup reads on the other server; no secret in it
+
+
+def write_facts(f):
+    """The database server's name, address and port beside the two files, so the other server asks nothing."""
+    path = os.path.join(f["dir"], FACTS)
+    with open(path, "w") as fh:
+        json.dump({"name": f["name"], "address": f["address"], "port": f["port"], "admin": f["admin"],
+                   "fingerprint": f["cert"].get("fingerprint"), "host": f["host"], "format": 1}, fh, indent=2)
+        fh.write("\n")
+    os.chmod(path, 0o644)
 
 
 def split(values):
@@ -92,11 +105,18 @@ def facts(args):
 
 def copy_block(f, target):
     return (f"```bash\n# on the database server ({f['host']}), in your own terminal: it asks for {f['operator']}'s password on the other server\n"
-            f"sudo scp -p {f['dir']}/db-admin.txt {f['dir']}/db-ca.pem {f['operator']}@{target}:\n```\n\n"
-            f"```bash\n# on the other server: into root's keeping, and out of your home\n"
+            f"sudo scp -p {f['dir']}/db-admin.txt {f['dir']}/db-ca.pem {f['dir']}/{FACTS} {f['operator']}@{target}:\n```\n")
+
+
+PROMPT = ("Connect this machine to the database server. Clone\n"
+          "https://github.com/maludb/maluos-appserver-setup and follow its SETUP.md.")
+
+
+def install_block(f):
+    return (f"```bash\n# on the other server: into root's keeping, and out of your home\n"
             f"sudo install -m 600 -o root -g root ~/db-admin.txt /root/db-admin.txt\n"
             f"sudo install -m 644 -o root -g root ~/db-ca.pem /root/db-ca.pem\n"
-            f"rm ~/db-admin.txt ~/db-ca.pem\n```\n")
+            f"rm ~/db-admin.txt ~/db-ca.pem ~/{FACTS}\n```\n")
 
 
 def name_block(f):
@@ -125,7 +145,7 @@ def render(f):
     w(f"| TLS | required, certificate verified (`sslmode=verify-full`); {'self-signed' if c.get('self_signed') else 'issued'}, {c.get('days')} days left |")
     w(f"| Certificate fingerprint (SHA-256) | `{c.get('fingerprint') or '-'}` |")
     w(f"| Admitted addresses | {', '.join(f['clients']) or 'none'} |")
-    w(f"| Files | `{f['dir']}/db-admin.txt` (secret, mode 600) and `{f['dir']}/db-ca.pem` (public) on the database server |")
+    w(f"| Files | in `{f['dir']}` on the database server: `db-admin.txt` (secret, mode 600), `db-ca.pem` and `{FACTS}` (public) |")
     if f["dynamic"]:
         w(f"\n**Before anything else:** {', '.join(f['dynamic'])} on the database server came from DHCP. Reserve it in the DHCP server or make "
           "it static; every server below connects to it.")
@@ -147,8 +167,16 @@ def render(f):
         elif generic:
             w(f"0. **Admit its address**, on the database server: `/dbserver-connect` in Claude Code, or "
               f"`configure.py --apply --add-client ADDRESS`, `provision.sh`, `verify.py`. Admitted now: {', '.join(f['clients']) or 'nobody'}.\n")
-        w("1. **Copy the two files.**\n")
+        w("1. **Copy the three files** (the password, the certificate, and this server's name and address).\n")
         w(copy_block(f, addr))
+        if kind == "kernel":
+            w("2. **On that server, in Claude Code**, give this prompt. It finds the files, checks this database server, "
+              "connects, provisions and verifies, and asks you once before it starts:\n")
+            w(f"```\n{PROMPT}\n```\n")
+            w("That is all. The rest of this section is the same thing by hand, for a server without Claude Code.\n")
+            w("### By hand\n")
+        w("1b. **The files into root's keeping.**\n")
+        w(install_block(f))
         w("2. **The name.**\n")
         w(name_block(f))
         w("3. **Check, then point this server at the database.** The check logs in as the admin role over TLS with the "
@@ -205,6 +233,7 @@ def main():
         L.say("FAIL", b)
     if bad:
         return 1
+    write_facts(f)
     text = render(f)
     print(text, end="")
     if args.write:

@@ -5,7 +5,7 @@ server** of an office: PostgreSQL 18 with the MaluDB engine, on its own machine,
 application servers running the MaluDB Business OS kernel to connect over TLS.
 
 > **Status: built, not yet run on a real machine.** The scripts pass their test on a scratch
-> PostgreSQL cluster (37 checks, `tests/local-test.sh`). The four steps below have not yet been run
+> PostgreSQL cluster (38 checks, `tests/local-test.sh`). The four steps below have not yet been run
 > end to end on a server installed from the ISO, and `bootstrap.sh` has not been run at all; that run
 > is the next milestone (`docs/plan.md`). Expect rough edges until then.
 
@@ -34,7 +34,8 @@ application servers running the MaluDB Business OS kernel to connect over TLS.
 
 4. **Receive the connection instructions**: the exact steps, with this server's name, port and files
    filled in, to run on each MaluOS application server so it keeps its data here. The password never
-   appears in the conversation; you copy two files yourself with the command it gives you.
+   appears in the conversation; you copy three files yourself with the one command it gives you, and
+   on the application server `maluos-appserver-setup` does the rest.
 
 ## What it sets up
 
@@ -67,6 +68,8 @@ ships as the apt package `maluos-database-setup` (`maluctl database-setup`); bot
 
 - [maludb/maluos](https://github.com/maludb/maluos): the distribution. `docs/phase14-database-server.md`
   is the design this implements; `docs/database-setup.md` is the packaged form (`maluos-database-setup`).
-- `maluos-office-setup`: the same idea for the kernel server, and the side that consumes step 4.
+- [maludb/maluos-appserver-setup](https://github.com/maludb/maluos-appserver-setup): the other end. On the
+  application server, one prompt takes the three files step 4 copies there and connects it.
+- `maluos-office-setup`: the kernel server's domain, administrator and applications.
 
 MIT licence.
