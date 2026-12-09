@@ -299,10 +299,12 @@ Fixed here, without a change to first boot:
 On the other side `maluos-appserver-setup`'s `connect.py --check` now looks for a role named like its
 tenant that the admin role may not use, and fails before anything is written.
 
-**For `maluos-firstboot`** (not changed; the owner's decision 3 of phase 14 kept peer logins for the
-database server's operators): on `role: database-server`, either make no operator logins by default
-or keep them out of the tenants' names; and `ensure_tenant()` against a database server should stop
-with a clear message when the role exists and `pg_has_role(current_user, tenant, 'SET')` is false.
+**In `maluos-firstboot`** (the owner's decision, 2026-12-09; version 0.1.25, `maludb/maluos` branch
+`firstboot-dbserver-operators`, not released yet): on `role: database-server`, `operators: auto` makes
+no operator logins (a list of names still does), and `ensure_tenant()` refuses a role the admin role
+may not use, with the reason. First boot does not drop a login an earlier version made, so `roles.py`
+and the `operators: []` this repository writes stay: they are what repairs a server set up before
+0.1.25, and they are harmless after it.
 
 41 checks.
 
