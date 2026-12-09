@@ -1,6 +1,7 @@
 # Plan: maluos-dbserver-setup
 
-Written 2026-12-09. Nothing below is built; this is the plan the repository starts from.
+Written 2026-12-09. Milestones 1 to 3 were built the same day except CI ("Milestones"); the owner's
+answers to the four open questions are recorded at the end.
 
 ## The goal
 
@@ -86,8 +87,7 @@ What is new compared with the packaged plugin:
 8. **One database server serves one kernel server**, and that kernel's application servers. The
    hand-off says so.
 
-9. **This repository becomes the plugin's source of truth** (recommended; the owner's to confirm, see
-   "Open questions"). It is seeded from `packages/maluos-database-setup/plugin` at `maludb/maluos`
+9. **This repository is the plugin's source of truth** (the owner, 2026-12-09). It is seeded from `packages/maluos-database-setup/plugin` at `maludb/maluos`
    c0b7005; afterwards the package vendors from a tag here, with a `VENDORED` file and a vendor
    script, as `maluos-office-setup` does. Two diverging copies of the same scripts is the outcome to
    avoid.
@@ -188,10 +188,10 @@ docs/plan.md                 this file
 
 | # | Milestone | Done when |
 |---|---|---|
-| 0 | The repository and this plan | pushed (2026-12-09) |
-| 1 | **Seed.** The plugin's scripts, skills and references brought over from `maludb/maluos` c0b7005 and renamed; `SETUP.md`, `CLAUDE.md`, `bootstrap.sh`; the unprivileged half of preflight | `claude plugin validate` passes; `bootstrap.sh` installs and removes cleanly on this development host |
-| 2 | **The hand-off.** `handoff.py`, `CONNECT.md`, the two kinds of server, `/dbserver-connect` | the instructions rendered from a scratch cluster contain every value and no secret (a test greps for the password) |
-| 3 | **Tests.** The scratch-cluster test ported from `tests/database-setup-local-test.sh` (28 checks) plus the hand-off; shellcheck and a Python lint in GitHub Actions | green locally and in CI |
+| 0 | The repository and this plan | **done** 2026-12-09 |
+| 1 | **Seed.** The plugin's scripts, skills and references brought over from `maludb/maluos` c0b7005 and renamed; `SETUP.md`, `CLAUDE.md`, `bootstrap.sh`; the unprivileged half of preflight | **built** 2026-12-09. `claude plugin validate` passes. `bootstrap.sh` is written and **not run**: on the development host it would install `maluos-firstboot`, whose first boot is not wanted there. Its first run is milestone 4's |
+| 2 | **The hand-off.** `handoff.py`, `CONNECT.md`, the two kinds of server, `/dbserver-connect` | **built** 2026-12-09: the test checks every value and greps `CONNECT.md` and every output for the password |
+| 3 | **Tests.** The scratch-cluster test ported from `tests/database-setup-local-test.sh` (28 checks) plus the hand-off; shellcheck and a Python lint in GitHub Actions | **locally done** 2026-12-09: 34 checks pass on a scratch cluster with first boot's code from `maludb/maluos` ae6c5f4. shellcheck is not installed on the development host, and no CI workflow exists yet |
 | 4 | **The real run.** A VM installed from the released server ISO; Claude Code installed by hand; the one prompt; then a second VM as the kernel server connected by following step 4's output and nothing else | both pass; what the run finds is fixed; the transcript's rough edges go back into `SETUP.md` |
 | 5 | **Convergence.** `packages/maluos-database-setup` in `maludb/maluos` vendors from a tag here; the handbook's `15-separate-servers.md` points here; `v0.1.0` tagged | one copy of the scripts |
 
@@ -214,19 +214,31 @@ owner's hypervisor.
   off loopback) are not vendored into MaluOS yet; until they are, the hand-off should not advertise
   the listener to other servers.
 
-## Open questions for the owner
+## The owner's decisions (2026-12-09)
 
-1. **Source of truth** (decision 9): this repository upstream and the package vendoring from it
-   (recommended), or the package staying the source and this repository a published copy?
-2. **Names.** Plugin `maluos-dbserver-setup` with skills `/dbserver-setup`, `/dbserver-check`,
-   `/dbserver-connect` (as planned above), or keep the package's `/database-setup` and
-   `/database-check` so the two forms answer to the same commands? The apt package and
-   `maluctl database-setup` keep their names either way.
-3. **Step 2 by hand, or helped?** The four steps have the operator install Claude Code themselves.
-   `maluctl database-setup` already does that on a server with the package. Keep both doors, or make
-   this repository the only documented one?
-4. **The `maluos` name on GitHub** (decision 1): stay under `maludb`, or create an organisation under
-   another name and move the MaluOS repositories there?
+1. **Source of truth: this repository.** The package `maluos-database-setup` in `maludb/maluos`
+   vendors from a tag here (milestone 5).
+2. **Names: as planned.** The plugin `maluos-dbserver-setup` with `/dbserver-setup`, `/dbserver-check`
+   and `/dbserver-connect`. The apt package and `maluctl database-setup` keep their names.
+3. **Both doors stay**: this repository's prompt, and the package's `maluctl database-setup`.
+4. **Under `maludb`.** No separate organisation.
+
+## As built (2026-12-09)
+
+- Seeded from `packages/maluos-database-setup/plugin` at `maludb/maluos` c0b7005 and renamed. The
+  marker line the package 0.1.0 wrote into `firstboot.yaml` is still recognised.
+- New: `SETUP.md`, `CLAUDE.md`, `bootstrap.sh`, `preflight.py --look` (what can be seen without
+  root), `handoff.py`, the skill `/dbserver-connect`.
+- The copy of the two files is a push from the database server
+  (`sudo scp -p … OPERATOR@SERVER:`, then `sudo install` on the other side). The package's `export.sh`
+  printed a pull as `root@` the database server, which assumes root may log in over SSH.
+- `handoff.py` refuses an address that is not admitted, a name the certificate does not carry, and a
+  directory without the export; with no address it prints a section per kind of server.
+- The engine's listener is not mentioned in the hand-off (see "To verify while building").
+
+Not checked by anything yet: `bootstrap.sh` on a real server; the application-server section of the
+hand-off against a real application server (its commands are taken from `maluos-office-setup`'s
+scripts and `docs/phase14-application-servers.md`); the interview itself.
 
 ## Out of scope
 

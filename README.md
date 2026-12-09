@@ -4,10 +4,12 @@ Instructions and Claude Code skills that turn a freshly installed MaluOS server 
 server** of an office: PostgreSQL 18 with the MaluDB engine, on its own machine, ready for MaluOS
 application servers running the MaluDB Business OS kernel to connect over TLS.
 
-> **Status: planned, not built.** This repository holds the plan (`docs/plan.md`). The runbook, the
-> skills and the scripts arrive with milestone 1. Do not point a server at it yet.
+> **Status: built, not yet run on a real machine.** The scripts pass their test on a scratch
+> PostgreSQL cluster (34 checks, `tests/local-test.sh`). The four steps below have not yet been run
+> end to end on a server installed from the ISO, and `bootstrap.sh` has not been run at all; that run
+> is the next milestone (`docs/plan.md`). Expect rough edges until then.
 
-## The four steps (as they will work)
+## The four steps
 
 1. **Install the server from the MaluOS server ISO.**
 2. **Install Claude Code and sign in**, as the operator account, not root:
@@ -24,11 +26,14 @@ application servers running the MaluDB Business OS kernel to connect over TLS.
    https://github.com/maludb/maluos-dbserver-setup and follow its SETUP.md.
    ```
 
-   Claude asks a few questions (the name the other servers will use for this one, which servers may
-   connect, the certificate), then configures, provisions and verifies PostgreSQL.
+   Claude looks at the machine, then asks you to run one command in your own terminal
+   (`~/maluos-dbserver-setup/bootstrap.sh`: it shows a sudoers rule for the setup's scripts and asks
+   before installing it). Then it asks a few questions (the name the other servers will use for this
+   one, which servers may connect, the certificate) and configures, provisions and verifies PostgreSQL.
 
 4. **Receive the connection instructions**: the exact steps, with this server's name, port and files
-   filled in, to run on each MaluOS application server so it keeps its data here.
+   filled in, to run on each MaluOS application server so it keeps its data here. The password never
+   appears in the conversation; you copy two files yourself with the command it gives you.
 
 ## What it sets up
 
@@ -43,6 +48,19 @@ application servers running the MaluDB Business OS kernel to connect over TLS.
 
 Backups, replication, tuning, PostgreSQL major upgrades, the firewall, the network's configuration,
 and moving the data of an office that already has some.
+
+## What is in here
+
+| | |
+|---|---|
+| `SETUP.md` | the runbook the prompt points Claude at |
+| `bootstrap.sh` | your one privileged step: the scripts installed root-owned, the sudoers rule, the launcher (`--remove` undoes it) |
+| `skills/` | `/dbserver-setup` (the interview), `/dbserver-check` (read-only state), `/dbserver-connect` (one more server) |
+| `scripts/` | `preflight.py`, `configure.py`, `provision.sh`, `verify.py`, `export.sh`, `handoff.py`: every step, usable without Claude (`--help`) |
+| `tests/local-test.sh` | the whole path on a throwaway cluster |
+
+Later sessions: `maluos-dbserver-setup` starts Claude Code with the skills loaded. The same setup also
+ships as the apt package `maluos-database-setup` (`maluctl database-setup`); both doors stay.
 
 ## Related
 
