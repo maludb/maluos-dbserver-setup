@@ -32,6 +32,8 @@ rc=${PIPESTATUS[0]}
 set -e
 chmod 640 "$log"
 [ "$rc" -eq 0 ] || die "provisioning failed (exit $rc); the lines above name the step. Fix it and run provision.sh again: every step is safe to repeat." "$rc"
+# no superuser but postgres: the logins first boot made for this host's accounts go (roles.py says why)
+"$(dirname "$ME")/roles.py" --fix || echo "NOTE  roles.py could not remove a superuser login; verify.py will report it"
 # first boot restarts PostgreSQL only when its configuration files changed; a certificate replaced at the same path
 # (configure.py --new-certificate, or the company's renewed one) is read on a reload, which drops no session
 STATE=${MALUOS_STATE_DIR:-/var/lib/maluos/firstboot}

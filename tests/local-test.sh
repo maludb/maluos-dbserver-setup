@@ -29,7 +29,7 @@ mkdir -p "$W/lib" "$W/out"
 if [ -f "$FB/lib/maluos_provision.py" ]; then cp "$FB/lib/maluos_provision.py" "$FB/lib/maluos_tls.py" "$FB/bin/maluctl" "$W/lib/"; echo "first boot's code: $FB"
 elif [ -f /usr/lib/maluos/maluos_provision.py ]; then cp /usr/lib/maluos/maluos_provision.py /usr/lib/maluos/maluos_tls.py /usr/bin/maluctl "$W/lib/"; echo "first boot's code: the installed maluos-firstboot"
 else echo "needs first boot's code: MALUOS_SRC=<a checkout of maludb/maluos>, or the package maluos-firstboot"; exit 2; fi
-ENVV="MALUOS_FIRSTBOOT_CONFIG=$W/firstboot.yaml MALUOS_STATE_DIR=$W/state MALUOS_SECRETS_DIR=$W/secrets MALUOS_DB_SERVER_DIR=$W/etc MALUOS_LIB=$W/lib PYTHONPATH=$W/lib MALUCTL_PLUGIN_DIR=/nonexistent MALUOS_KERNEL_ENV=$W/kernel.env MALUOS_DBSERVER_SETUP_LOG=$W/log MALUOS_DBSERVER_SETUP_ANYDIR=1 MALUOS_DBSERVER_SETUP_NO_UNITS=1 MALUOS_DBSERVER_SETUP_ONLY_CLUSTER=18/$CL"
+ENVV="MALUOS_FIRSTBOOT_CONFIG=$W/firstboot.yaml MALUOS_STATE_DIR=$W/state MALUOS_SECRETS_DIR=$W/secrets MALUOS_DB_SERVER_DIR=$W/etc MALUOS_LIB=$W/lib PYTHONPATH=$W/lib MALUCTL_PLUGIN_DIR=/nonexistent MALUOS_KERNEL_ENV=$W/kernel.env MALUOS_DBSERVER_SETUP_LOG=$W/log MALUOS_DBSERVER_SETUP_ANYDIR=1 MALUOS_DBSERVER_SETUP_NO_UNITS=1 MALUOS_DBSERVER_SETUP_ONLY_CLUSTER=18/$CL MALUOS_DBSERVER_SETUP_ACCOUNTS=maluos"
 R() { sudo env $ENVV "MALUCTL=python3 $W/lib/maluctl" "$@"; }          # a script as root with the test's paths
 PSQL() { sudo -u postgres env PGCLUSTER=18/$CL psql -XAtq "$@"; }
 HOST=$(hostname -s)
@@ -76,10 +76,18 @@ check "and left nothing behind" "[ \"\$(PSQL -c \"select count(*) from pg_databa
 R $S/preflight.py --report > "$W/out/r1.md" 2>&1; rc=$?
 check "the report: ready, the name in the certificate, the client, the fingerprint" "[ $rc = 0 ] && grep -q ': ready' $W/out/r1.md && grep -q 'db-1.example.lan' $W/out/r1.md && grep -q '192.0.2.20' $W/out/r1.md && grep -Eq 'Fingerprint \| .([0-9A-F]{2}:){31}' $W/out/r1.md"
 
+echo "== a superuser login first boot made for this host's account (it blocks a tenant of that name)"
+ME_USER=maluos    # an ISO install's account, and the default tenant name
+PSQL -c "CREATE ROLE \"$ME_USER\" LOGIN SUPERUSER" >/dev/null
+check "verify fails on it and roles.py --check names it" "! R $S/verify.py > $W/out/vs.log 2>&1 && grep -q 'FAIL  superuser logins of this host.s Linux accounts: $ME_USER' $W/out/vs.log && ! R $S/roles.py --check > $W/out/rs.log 2>&1 && grep -q 'cannot provision here' $W/out/rs.log"
+check "provision.sh removes it; verify passes; a superuser that is not a Linux account is left alone" \
+  "PSQL -c 'CREATE ROLE dba_kept SUPERUSER' >/dev/null && R $S/provision.sh > $W/out/ps.log 2>&1 && grep -q 'dropped the superuser login $ME_USER' $W/out/ps.log && [ \"\$(PSQL -c \"select string_agg(rolname, ',' order by rolname) from pg_roles where rolsuper\")\" = 'dba_kept,postgres' ] && R $S/verify.py > $W/out/vs2.log 2>&1 && grep -q 'no superuser but postgres (and dba_kept' $W/out/vs2.log; PSQL -c 'DROP ROLE dba_kept' >/dev/null"
+check "configure wrote operators: none, so first boot makes no such login again" "grep -q '^operators: \[\]' $W/firstboot.yaml"
+
 echo "== the hand-over"
 R $S/export.sh "$W/export" > "$W/out/e1.log" 2>&1
 check "export: the credential 600 in a 700 directory, the certificate, the office's block naming the LAN name" \
-  "[ \"\$(sudo stat -c %a $W/export)\" = 700 ] && [ \"\$(sudo stat -c %a $W/export/db-admin.txt)\" = 600 ] && sudo grep -q 'BEGIN CERTIFICATE' $W/export/db-ca.pem && sudo grep -q 'host: db-1.example.lan' $W/export/database-server.yaml && grep -q 'connects to this server as: db-1.example.lan' $W/out/e1.log"
+  "[ \"\$(sudo stat -c %a $W/export)\" = 700 ] && [ \"\$(sudo stat -c %a $W/export/db-admin.txt)\" = 600 ] && sudo grep -q 'BEGIN CERTIFICATE' $W/export/db-ca.pem && sudo grep -q 'host: db-1.example.lan' $W/export/database-server.yaml && sudo test -s $W/export/db-server.json && grep -q 'connects to this server as: db-1.example.lan' $W/out/e1.log"
 check "export refuses a shared directory" "! sudo env MALUCTL=true $S/export.sh /tmp/x > $W/out/e2.log 2>&1 && grep -q 'readable by others' $W/out/e2.log"
 
 echo "== the connection instructions"

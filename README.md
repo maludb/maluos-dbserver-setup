@@ -5,7 +5,7 @@ server** of an office: PostgreSQL 18 with the MaluDB engine, on its own machine,
 application servers running the MaluDB Business OS kernel to connect over TLS.
 
 > **Status: built, not yet run on a real machine.** The scripts pass their test on a scratch
-> PostgreSQL cluster (38 checks, `tests/local-test.sh`). The four steps below have not yet been run
+> PostgreSQL cluster (41 checks, `tests/local-test.sh`). The four steps below have not yet been run
 > end to end on a server installed from the ISO, and `bootstrap.sh` has not been run at all; that run
 > is the next milestone (`docs/plan.md`). Expect rough edges until then.
 
@@ -45,6 +45,8 @@ application servers running the MaluDB Business OS kernel to connect over TLS.
   is never a superuser.
 - TLS with a certificate that carries this server's name; the other servers verify it.
 - `pg_hba` admitting exactly the addresses you name, with `scram-sha-256`.
+- No PostgreSQL superuser but `postgres`: the logins first boot makes for the server's Linux accounts are
+  removed, because one named like another server's tenant (`maluos` by default) blocks that server.
 
 ## What it does not do
 

@@ -9,6 +9,9 @@ printed, `FAIL` is a stop, the destructive options need the operator's own words
 
 ## You are developing this repository
 
+- **One exception to "no provisioning logic"**: `roles.py` drops the superuser logins first boot makes
+  for the host's Linux accounts (see its header and `docs/plan.md`). It goes when `maluos-firstboot`
+  stops making them.
 - **No provisioning logic here.** What happens to PostgreSQL is first boot's `role: database-server`
   in `maludb/maluos` (`packages/maluos-firstboot`, `docs/phase14-database-server.md`). The scripts
   write two keys of `firstboot.yaml`, run first boot, prove the result and render the hand-off.

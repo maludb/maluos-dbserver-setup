@@ -15,6 +15,7 @@ Run `preflight.py --human` first; most answers are in its `phase:` and `next:` l
 | `verify.py`: could not remove the check's own object | a session is still open on a scratch database | run `verify.py` again; it removes leftovers named `maluos_setup_check_*` only of its own run, so drop older ones with `sudo maluctl db psql -c 'DROP DATABASE …'` |
 | the office's check: address not admitted | the office's address is not in `clients`, or it reaches this server through NAT with another source address | `configure.py --apply --add-client <the address PostgreSQL sees>`; the server's log names it: `sudo journalctl -u postgresql@18-main -n 20` |
 | the office's check: certificate verify failed, name mismatch | the office uses a name the certificate does not carry | use the name `export.sh` printed, or add the other name (`--names`, `--new-certificate`) |
+| another server's provisioning: `must be able to SET ROLE "maluos"` | this server has a superuser login named like that server's tenant (first boot made it for the Linux account) | `provision.sh` here removes it (`roles.py --fix`); `verify.py` then says "no superuser but postgres". Then provisioning again on the other server |
 | `configure.py`: "first boot already made this an ordinary server" | the machine was installed without the role | see "An ordinary server" in the skill |
 | `this host is: office` | the kernel was provisioned here | this machine is the office; the database server is another machine |
 

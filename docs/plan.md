@@ -276,6 +276,36 @@ sudo for the script itself (`sudo -n -l SCRIPT`) instead of `sudo -n true`, and 
 variables only when a test sets them: on a server where sudo needs a password, the scripts-only rule
 permits neither `true` nor keeping the environment. 38 checks.
 
+## Found on the first two-machine run (2026-12-09)
+
+An application server's provisioning stopped at `CREATE SCHEMA "maluos" AUTHORIZATION "maluos"`:
+`must be able to SET ROLE "maluos"`. First boot's `role: database-server` gives every Linux account of
+the database server a superuser login (`operators: auto`); an ISO install's account is `maluos`, and
+`maluos` is also the default tenant name that every other server creates here through the admin role.
+The admin role is not a superuser and cannot use a superuser's role. With the defaults on both
+machines the clash is certain. (`maludb/maluos`'s boot test had the same coincidence in one of its own
+checks and did not meet it in provisioning, since its database server is a second cluster on a VM
+whose tenant already existed.)
+
+Fixed here, without a change to first boot:
+
+- `configure.py` writes `operators: []` beside `role` and `database_server`, so first boot makes no
+  such login. `sudo maluctl db psql` is the operator's way in and runs as `postgres`.
+- `roles.py --check | --fix`: superuser roles named like a Linux account of the host are dropped
+  (`provision.sh` runs `--fix` after first boot; a role that owns something is reported, not forced).
+- `verify.py` fails while such a login exists.
+- `export.sh` writes `db-server.json` itself (it was only written by `handoff.py`).
+
+On the other side `maluos-appserver-setup`'s `connect.py --check` now looks for a role named like its
+tenant that the admin role may not use, and fails before anything is written.
+
+**For `maluos-firstboot`** (not changed; the owner's decision 3 of phase 14 kept peer logins for the
+database server's operators): on `role: database-server`, either make no operator logins by default
+or keep them out of the tenants' names; and `ensure_tenant()` against a database server should stop
+with a clear message when the role exists and `pg_has_role(current_user, tenant, 'SET')` is false.
+
+41 checks.
+
 ## Out of scope
 
 Backups, a standby and failover; tuning; PostgreSQL major upgrades and `ALTER EXTENSION … UPDATE`

@@ -224,6 +224,7 @@ def main():
     ap.add_argument("--kernel"); ap.add_argument("--app", action="append", default=[])
     ap.add_argument("--operator", default=os.environ.get("SUDO_USER") or "maluos")
     ap.add_argument("--dir", default="/root/db-export"); ap.add_argument("--write", action="store_true")
+    ap.add_argument("--facts", action="store_true", help="write db-server.json only, print nothing (export.sh does this)")
     args = ap.parse_args()
     L.need_root(sys.argv[1:]); L.need_maluos()
     if not os.path.isabs(args.dir):
@@ -234,6 +235,8 @@ def main():
     if bad:
         return 1
     write_facts(f)
+    if args.facts:
+        return 0
     text = render(f)
     print(text, end="")
     if args.write:

@@ -27,7 +27,7 @@ def need_root(argv):
         return
     me = os.path.realpath(sys.argv[0])
     if subprocess.call(["sudo", "-n", "-l", me], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0:   # the rule names the scripts, not `true`
-        keep = [v for v in ("MALUOS_FIRSTBOOT_CONFIG", "MALUOS_STATE_DIR", "MALUOS_SECRETS_DIR", "MALUOS_DB_SERVER_DIR", "MALUOS_LIB", "MALUCTL") if v in os.environ]
+        keep = [v for v in ("MALUOS_FIRSTBOOT_CONFIG", "MALUOS_STATE_DIR", "MALUOS_SECRETS_DIR", "MALUOS_DB_SERVER_DIR", "MALUOS_LIB", "MALUCTL", "MALUOS_DBSERVER_SETUP_ACCOUNTS") if v in os.environ]
         # only a test sets these; the scripts-only sudoers rule does not allow keeping the environment, so ask for it only then
         os.execvp("sudo", ["sudo", "-n", *([f"--preserve-env={','.join(keep)}"] if keep else []), me, *argv])
     die(f"needs root: sudo {me} {' '.join(argv)}", 97)
@@ -186,6 +186,12 @@ def resolves(name):
         return sorted({a[4][0] for a in socket.getaddrinfo(name, None, socket.AF_INET)})
     except OSError:
         return []
+
+
+def accounts():
+    """The Linux login accounts first boot gives PostgreSQL logins to (MALUOS_DBSERVER_SETUP_ACCOUNTS: a test's)."""
+    t = os.environ.get("MALUOS_DBSERVER_SETUP_ACCOUNTS")
+    return set(t.split(",")) if t else set(mp.operator_users("auto"))
 
 
 def maluctl():

@@ -19,6 +19,8 @@ case "$DIR" in /*) ;; *) die "give an absolute directory" ;; esac
 case "$DIR" in /tmp|/tmp/*|/var/tmp|/var/tmp/*|/home/*/Public*|/srv/*|/var/www*) [ -n "${MALUOS_DBSERVER_SETUP_ANYDIR:-}" ] || die "$DIR is readable by others or served; use a directory only root reads, such as /root/db-export" ;; esac
 $MALUCTL db export "$DIR" >/dev/null || die "maluctl db export failed: is this host a provisioned database server? (preflight.py --human)"
 chmod 700 "$DIR"
+# the third file for the other server's setup (maluos-appserver-setup): this server's name, address and port, no secret
+"$(dirname "$ME")/handoff.py" --dir "$DIR" --facts || echo "NOTE  db-server.json was not written (the lines above say why); handoff.py writes it"
 echo "DONE  $DIR:"
 for f in "$DIR"/*; do printf '        %s  %s  %s bytes\n' "$(stat -c %a "$f")" "$(basename "$f")" "$(stat -c %s "$f")"; done
 host=$(sed -n 's/^  host: //p' "$DIR/database-server.yaml" | head -1)
